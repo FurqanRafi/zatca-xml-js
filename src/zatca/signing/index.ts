@@ -74,7 +74,9 @@ export const getCertificateHash = (certificate_string: string): string => {
 export const createInvoiceDigitalSignature = (invoice_hash: string, private_key_string: string): string => {
     const invoice_hash_bytes = Buffer.from(invoice_hash, "base64");
     const cleanedup_private_key_string: string = cleanUpPrivateKeyString(private_key_string);
-    const wrapped_private_key_string: string = `-----BEGIN EC PRIVATE KEY-----\n${cleanedup_private_key_string}\n-----END EC PRIVATE KEY-----`;
+    const isPkcs8 = private_key_string.includes("BEGIN PRIVATE KEY") && !private_key_string.includes("BEGIN EC PRIVATE KEY");
+    const header = isPkcs8 ? "PRIVATE KEY" : "EC PRIVATE KEY";
+    const wrapped_private_key_string: string = `-----BEGIN ${header}-----\n${cleanedup_private_key_string}\n-----END ${header}-----`;
 
     var sign = createSign('sha256');
     sign.update(invoice_hash_bytes);
@@ -118,7 +120,10 @@ export const getCertificateInfo = (certificate_string: string): {hash: string, i
  * @returns String base64 encoded certificate body.
  */
 export const cleanUpCertificateString = (certificate_string: string): string => {
-    return certificate_string.replace(`-----BEGIN CERTIFICATE-----\n`, "").replace("-----END CERTIFICATE-----", "").trim()
+    return certificate_string
+        .replace(/-----BEGIN CERTIFICATE-----\r?\n?/g, "")
+        .replace(/-----END CERTIFICATE-----/g, "")
+        .trim();
 }
 
 /**
@@ -126,8 +131,11 @@ export const cleanUpCertificateString = (certificate_string: string): string => 
  * @param privatek_key_string ec-secp256k1 private key string.
  * @returns String base64 encoded private key body.
  */
- export const cleanUpPrivateKeyString = (certificate_string: string): string => {
-    return certificate_string.replace(`-----BEGIN EC PRIVATE KEY-----\n`, "").replace("-----END EC PRIVATE KEY-----", "").trim()
+export const cleanUpPrivateKeyString = (certificate_string: string): string => {
+    return certificate_string
+        .replace(/-----BEGIN (?:EC )?PRIVATE KEY-----\r?\n?/g, "")
+        .replace(/-----END (?:EC )?PRIVATE KEY-----/g, "")
+        .trim();
 }
 
 

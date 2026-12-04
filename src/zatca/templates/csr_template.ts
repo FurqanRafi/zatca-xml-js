@@ -8,9 +8,9 @@ const template = `
 # Password for reading in existing private key file
 # input_password = SET_PRIVATE_KEY_PASS
 
-# Prompt for DN field values and CSR attributes in ASCII
+# Prompt for DN field values and CSR attributes
 prompt = no
-utf8 = no
+utf8 = yes
 
 # Section pointer for DN field options
 distinguished_name = my_req_dn_prompt
@@ -30,8 +30,8 @@ subjectAltName=dirName:dir_sect
 SN = SET_EGS_SERIAL_NUMBER
 # VAT Registration number of TaxPayer (Organization identifier [15 digits begins with 3 and ends with 3])
 UID = SET_VAT_REGISTRATION_NUMBER
-# Invoice type (TSCZ)(1 = supported, 0 not supported) (Tax, Simplified, future use, future use)
-title = 0100
+# Invoice type (TSCZ)(1 = supported, 0 not supported) (Tax/Standard, Simplified, future use, future use)
+title = SET_INVOICE_TYPE
 # Location (branch address or website)
 registeredAddress = SET_BRANCH_LOCATION
 # Industry (industry sector name)
@@ -50,31 +50,32 @@ organizationalUnitName = SET_BRANCH_NAME
 # Organization name (Tax payer name)
 organizationName = SET_TAXPAYER_NAME
 
-# ISO2 country code is required with US as default
+# ISO2 country code
 countryName = SA
 `;
 
-
-interface CSRConfigProps {
-    private_key_pass?: string,
-    production?: boolean,
-    egs_model: string,
-    egs_serial_number: string,
-    solution_name: string,
-    vat_number: string,
-    branch_location: string,
-    branch_industry: string,
-    branch_name: string,
-    taxpayer_name: string,
-    taxpayer_provided_id: string
-
+export interface CSRConfigProps {
+    private_key_pass?: string;
+    production?: boolean;
+    invoice_type?: string;
+    egs_model: string;
+    egs_serial_number: string;
+    solution_name: string;
+    vat_number: string;
+    branch_location: string;
+    branch_industry: string;
+    branch_name: string;
+    taxpayer_name: string;
+    taxpayer_provided_id: string;
 }
+
 export default function populate(props: CSRConfigProps): string {
     let populated_template = template;
     populated_template = populated_template.replace("SET_PRIVATE_KEY_PASS", props.private_key_pass ?? "SET_PRIVATE_KEY_PASS");
     populated_template = populated_template.replace("SET_PRODUCTION_VALUE", props.production ? "ZATCA-Code-Signing" : "TSTZATCA-Code-Signing");
     populated_template = populated_template.replace("SET_EGS_SERIAL_NUMBER", `1-${props.solution_name}|2-${props.egs_model}|3-${props.egs_serial_number}`);
     populated_template = populated_template.replace("SET_VAT_REGISTRATION_NUMBER", props.vat_number);
+    populated_template = populated_template.replace("SET_INVOICE_TYPE", props.invoice_type ?? "1100");
     populated_template = populated_template.replace("SET_BRANCH_LOCATION", props.branch_location);
     populated_template = populated_template.replace("SET_BRANCH_INDUSTRY", props.branch_industry);
     populated_template = populated_template.replace("SET_COMMON_NAME", props.taxpayer_provided_id);
@@ -82,4 +83,4 @@ export default function populate(props: CSRConfigProps): string {
     populated_template = populated_template.replace("SET_TAXPAYER_NAME", props.taxpayer_name);
 
     return populated_template;
-};
+}
