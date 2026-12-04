@@ -108,3 +108,11 @@ dist
 /testing_lib
 /src/tests
 .DS_STORE
+
+# Sandbox API local storage & sensitive certificates/keys
+data/*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.csr
