@@ -1,7 +1,8 @@
 import { Router } from "express";
+import egsRoutes from "./egs.routes";
 
 const v1Router = Router();
 
-// EGS and Invoice routes will be mounted here in Steps 4–8.
+v1Router.use("/egs", egsRoutes);
 
 export default v1Router;

@@ -4,7 +4,7 @@ import { ZATCAApiError } from "../../zatca/api";
 import { ApiErrorDetail, ApiWarningDetail, AppError, sendError } from "../utils/response";
 import { formatZodError } from "./validate";
 
-const extractZatcaMessages = (
+export const extractZatcaMessages = (
     zatcaData: any
 ): { errors: ApiErrorDetail[]; warnings: ApiWarningDetail[] } => {
     const errors: ApiErrorDetail[] = [];
