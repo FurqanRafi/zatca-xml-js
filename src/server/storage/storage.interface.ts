@@ -120,11 +120,6 @@ export interface StoredInvoiceRecord {
     updatedAt: string;
 }
 
-export interface SandboxStorageData {
-    egsUnits: Record<string, StoredEgsRecord>;
-    invoices: Record<string, StoredInvoiceRecord>;
-}
-
 export interface SafeCertificateMetadata {
     issued: boolean;
     requestId?: string;

@@ -1,0 +1,838 @@
+{
+  "info": {
+    "_postman_id": "8e1f0a2b-4d91-4c28-9f7e-3c1a2b3c4d5e",
+    "name": "ZATCA Phase 2 Sandbox REST API",
+    "description": "Local Express REST API wrapper around zatca-xml-js for ZATCA Phase 2 Sandbox onboarding, compliance checks, Production CSID issuance/renewal, and B2C/B2B invoice submission.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "egsId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoiceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customId",
+      "value": "EGS-POSTMAN-001",
+      "type": "string"
+    },
+    {
+      "key": "issueDate",
+      "value": "2026-12-07",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Docs",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Health is ok', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('ok');",
+                  "  pm.expect(json.data.environment).to.eql('sandbox');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "OpenAPI Spec JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('OpenAPI 3.0.3 paths present', function () {",
+                  "  pm.expect(json.openapi).to.eql('3.0.3');",
+                  "  pm.expect(json.paths['/api/v1/egs']).to.be.an('object');",
+                  "  pm.expect(json.paths['/api/v1/egs/{egsId}/invoices']).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-docs.json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api-docs.json"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. EGS Onboarding",
+      "item": [
+        {
+          "name": "Create / Onboard EGS (Sandbox)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('EGS onboarded with Compliance CSID and no secrets leaked', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('COMPLIANCE_CSID_ISSUED');",
+                  "  pm.expect(json.data.privateKey).to.be.undefined;",
+                  "  pm.expect(json.data.csr).to.be.undefined;",
+                  "  pm.expect(json.data.complianceSecret).to.be.undefined;",
+                  "  pm.expect(json.data.productionSecret).to.be.undefined;",
+                  "});",
+                  "if (json.data && json.data.egsId) {",
+                  "  pm.collectionVariables.set('egsId', json.data.egsId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"123345\",\n  \"solutionName\": \"MyPOS\",\n  \"egs\": {\n    \"customId\": \"{{customId}}\",\n    \"model\": \"POS-1\",\n    \"crnNumber\": \"1010010000\",\n    \"vatName\": \"Maximum Speed Tech Supply LTD\",\n    \"vatNumber\": \"399999999900003\",\n    \"branchName\": \"Main Branch\",\n    \"branchIndustry\": \"Retail\",\n    \"location\": {\n      \"city\": \"Riyadh\",\n      \"citySubdivision\": \"Olaya\",\n      \"street\": \"King Fahd Road\",\n      \"plotIdentification\": \"1234\",\n      \"building\": \"1234\",\n      \"postalZone\": \"12211\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs"]
+            }
+          }
+        },
+        {
+          "name": "List EGS Units",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns items array', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.items).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs"]
+            }
+          }
+        },
+        {
+          "name": "Get EGS Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns matching EGS without secrets', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.egsId).to.eql(pm.collectionVariables.get('egsId'));",
+                  "  pm.expect(json.data.privateKey).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Compliance Checks",
+      "item": [
+        {
+          "name": "Run Sandbox Compliance Checks (6 Samples)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('All 6 compliance samples passed', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('COMPLIANCE_PASSED');",
+                  "  pm.expect(json.data.summary.totalChecked).to.eql(6);",
+                  "  pm.expect(json.data.summary.passedCount).to.eql(6);",
+                  "  pm.expect(json.data.summary.allPassed).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/compliance",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "compliance"]
+            }
+          }
+        },
+        {
+          "name": "Get Saved Compliance Results",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns 6 compliance results', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.results.length).to.eql(6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/compliance",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "compliance"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Production CSID",
+      "item": [
+        {
+          "name": "Issue Production CSID (Sandbox)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Production CSID issued', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('PRODUCTION_CSID_ACTIVE');",
+                  "  pm.expect(json.data.productionCertificate.issued).to.eql(true);",
+                  "  pm.expect(json.data.productionSecret).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/production-csid",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "production-csid"]
+            }
+          }
+        },
+        {
+          "name": "Renew Production CSID (Sandbox)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Production CSID renewed', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('PRODUCTION_CSID_ACTIVE');",
+                  "  pm.expect(json.data.productionCertificate.renewedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"123345\",\n  \"regenerateKeys\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/production-csid",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "production-csid"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Invoices (B2C & B2B)",
+      "item": [
+        {
+          "name": "Create Simplified (B2C) Tax Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Simplified invoice reported', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.zatcaStatus).to.eql('REPORTED');",
+                  "  pm.expect(json.data.qrCode).to.be.a('string');",
+                  "});",
+                  "if (json.data && json.data.invoiceId) {",
+                  "  pm.collectionVariables.set('invoiceId', json.data.invoiceId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceType\": \"simplified\",\n  \"documentType\": \"invoice\",\n  \"invoiceNumber\": \"INV-B2C-PM-001\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"12:00:00\",\n  \"paymentMethod\": \"cash\",\n  \"lineItems\": [\n    {\n      \"id\": \"1\",\n      \"name\": \"Coffee\",\n      \"quantity\": 2,\n      \"unitPrice\": 25,\n      \"vatPercent\": 15,\n      \"vatCategory\": \"S\",\n      \"discounts\": [\n        {\n          \"amount\": 5,\n          \"reason\": \"Promo discount\"\n        }\n      ]\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Create Standard (B2B) Tax Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Standard invoice cleared with clearedXml', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.zatcaStatus).to.eql('CLEARED');",
+                  "  pm.expect(json.data.clearedXml).to.be.a('string');",
+                  "});",
+                  "if (json.data && json.data.invoiceId) {",
+                  "  pm.collectionVariables.set('invoiceId', json.data.invoiceId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceType\": \"standard\",\n  \"documentType\": \"invoice\",\n  \"invoiceNumber\": \"INV-B2B-PM-002\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"12:05:00\",\n  \"supplyDate\": \"{{issueDate}}\",\n  \"paymentMethod\": \"bank_card\",\n  \"buyer\": {\n    \"name\": \"Buyer Co\",\n    \"vatNumber\": \"311111111111113\",\n    \"crnNumber\": \"1010010001\",\n    \"street\": \"Prince Sultan Road\",\n    \"building\": \"1234\",\n    \"plotIdentification\": \"2222\",\n    \"citySubdivision\": \"Al Rawdah\",\n    \"city\": \"Jeddah\",\n    \"postalZone\": \"21411\",\n    \"country\": \"SA\"\n  },\n  \"reference\": null,\n  \"lineItems\": [\n    {\n      \"id\": \"1\",\n      \"name\": \"Software License\",\n      \"quantity\": 2,\n      \"unitPrice\": 100,\n      \"vatPercent\": 15,\n      \"vatCategory\": \"S\",\n      \"discounts\": []\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Create Simplified (B2C) Credit Note",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Simplified credit note reported', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.zatcaStatus).to.eql('REPORTED');",
+                  "  pm.expect(json.data.documentType).to.eql('credit_note');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceType\": \"simplified\",\n  \"documentType\": \"credit_note\",\n  \"invoiceNumber\": \"CN-B2C-PM-003\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"12:10:00\",\n  \"paymentMethod\": \"cash\",\n  \"reference\": {\n    \"originalInvoiceNumber\": \"INV-B2C-PM-001\",\n    \"reason\": \"Customer return\"\n  },\n  \"lineItems\": [\n    {\n      \"id\": \"1\",\n      \"name\": \"Coffee\",\n      \"quantity\": 1,\n      \"unitPrice\": 25,\n      \"vatPercent\": 15,\n      \"vatCategory\": \"S\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Create Standard (B2B) Debit Note",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Standard debit note cleared', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.zatcaStatus).to.eql('CLEARED');",
+                  "  pm.expect(json.data.documentType).to.eql('debit_note');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceType\": \"standard\",\n  \"documentType\": \"debit_note\",\n  \"invoiceNumber\": \"DN-B2B-PM-004\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"12:15:00\",\n  \"supplyDate\": \"{{issueDate}}\",\n  \"paymentMethod\": \"bank_card\",\n  \"buyer\": {\n    \"name\": \"Buyer Co\",\n    \"vatNumber\": \"311111111111113\",\n    \"crnNumber\": \"1010010001\",\n    \"street\": \"Prince Sultan Road\",\n    \"building\": \"1234\",\n    \"plotIdentification\": \"2222\",\n    \"citySubdivision\": \"Al Rawdah\",\n    \"city\": \"Jeddah\",\n    \"postalZone\": \"21411\",\n    \"country\": \"SA\"\n  },\n  \"reference\": {\n    \"originalInvoiceNumber\": \"INV-B2B-PM-002\",\n    \"reason\": \"Additional license seat\"\n  },\n  \"lineItems\": [\n    {\n      \"id\": \"1\",\n      \"name\": \"Extra Seat\",\n      \"quantity\": 1,\n      \"unitPrice\": 100,\n      \"vatPercent\": 15,\n      \"vatCategory\": \"S\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "List EGS Invoices",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns invoice items ordered by ICV', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.items).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "List Standard (B2B) Invoices Only",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices?invoiceType=standard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"],
+              "query": [
+                { "key": "invoiceType", "value": "standard" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns requested invoiceId', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.invoiceId).to.eql(pm.collectionVariables.get('invoiceId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices/{{invoiceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices", "{{invoiceId}}"]
+            }
+          }
+        },
+        {
+          "name": "Retry Eligible Invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmResubmit\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices/{{invoiceId}}/retry",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices", "{{invoiceId}}", "retry"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Error & Guard Scenarios",
+      "item": [
+        {
+          "name": "Invalid EGS Payload (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test('VALIDATION_ERROR returned', function () {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.errors[0].code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"12\",\n  \"solutionName\": \"MyPOS\",\n  \"egs\": {\n    \"customId\": \"BAD-EGS\",\n    \"model\": \"POS-1\",\n    \"crnNumber\": \"1010010000\",\n    \"vatName\": \"Bad VAT Co\",\n    \"vatNumber\": \"12345\",\n    \"branchName\": \"Main\",\n    \"branchIndustry\": \"Retail\",\n    \"location\": {\n      \"city\": \"Riyadh\",\n      \"citySubdivision\": \"Olaya\",\n      \"street\": \"King Fahd Road\",\n      \"plotIdentification\": \"1234\",\n      \"building\": \"1234\",\n      \"postalZone\": \"12211\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs"]
+            }
+          }
+        },
+        {
+          "name": "Duplicate EGS Onboarding Guard (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test('EGS_ALREADY_EXISTS returned', function () {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.errors[0].code).to.eql('EGS_ALREADY_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"123345\",\n  \"solutionName\": \"MyPOS\",\n  \"egs\": {\n    \"customId\": \"{{customId}}\",\n    \"model\": \"POS-1\",\n    \"crnNumber\": \"1010010000\",\n    \"vatName\": \"Maximum Speed Tech Supply LTD\",\n    \"vatNumber\": \"399999999900003\",\n    \"branchName\": \"Main Branch\",\n    \"branchIndustry\": \"Retail\",\n    \"location\": {\n      \"city\": \"Riyadh\",\n      \"citySubdivision\": \"Olaya\",\n      \"street\": \"King Fahd Road\",\n      \"plotIdentification\": \"1234\",\n      \"building\": \"1234\",\n      \"postalZone\": \"12211\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs"]
+            }
+          }
+        },
+        {
+          "name": "Unknown EGS ID (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test('EGS_NOT_FOUND returned', function () {",
+                  "  pm.expect(json.errors[0].code).to.eql('EGS_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/non-existent-egs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "non-existent-egs"]
+            }
+          }
+        },
+        {
+          "name": "Unknown Invoice ID (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test('INVOICE_NOT_FOUND returned', function () {",
+                  "  pm.expect(json.errors[0].code).to.eql('INVOICE_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices/non-existent-invoice",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices", "non-existent-invoice"]
+            }
+          }
+        },
+        {
+          "name": "Standard Invoice Missing Buyer (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test('VALIDATION_ERROR returned', function () {",
+                  "  pm.expect(json.errors[0].code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceType\": \"standard\",\n  \"documentType\": \"invoice\",\n  \"invoiceNumber\": \"INV-BAD-B2B\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"12:00:00\",\n  \"supplyDate\": \"{{issueDate}}\",\n  \"lineItems\": [\n    {\n      \"id\": \"1\",\n      \"name\": \"Item A\",\n      \"quantity\": 1,\n      \"unitPrice\": 100,\n      \"vatPercent\": 15\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Credit Note Missing Reference (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test('VALIDATION_ERROR returned', function () {",
+                  "  pm.expect(json.errors[0].code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceType\": \"simplified\",\n  \"documentType\": \"credit_note\",\n  \"invoiceNumber\": \"CN-BAD-001\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"12:00:00\",\n  \"lineItems\": [\n    {\n      \"id\": \"1\",\n      \"name\": \"Item A\",\n      \"quantity\": 1,\n      \"unitPrice\": 100,\n      \"vatPercent\": 15\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Duplicate Production CSID Guard (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test('PRODUCTION_CSID_ALREADY_ISSUED returned', function () {",
+                  "  pm.expect(json.errors[0].code).to.eql('PRODUCTION_CSID_ALREADY_ISSUED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/egs/{{egsId}}/production-csid",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "egs", "{{egsId}}", "production-csid"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,52 +1,35 @@
+import { Pool } from "pg";
+import { getPool } from "../db/pool";
+
 /**
- * Simple FIFO async mutex map keyed by string (e.g. egsId).
- *
- * Ensures concurrent in-process operations on the same EGS execute strictly
- * one at a time so two invoices can never receive duplicate ICV numbers or
- * read a stale Previous Invoice Hash (PIH).
- *
- * Note: Coordinates a single Node.js process only (appropriate for Sandbox JSON testing).
+ * Acquires a distributed PostgreSQL session-level advisory lock for the given key.
+ * Ensures concurrent operations on the same EGS execute strictly one at a time
+ * across single or multiple server instances so two invoices can never receive
+ * duplicate ICV numbers or read a stale Previous Invoice Hash (PIH).
  */
-export class KeyedMutex {
-    private chains = new Map<string, Promise<void>>();
-
-    async runExclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
-        const previous = this.chains.get(key) ?? Promise.resolve();
-
-        let release!: () => void;
-        const current = new Promise<void>((resolve) => {
-            release = resolve;
-        });
-
-        const nextChain = previous.then(() => current);
-        this.chains.set(key, nextChain);
-
-        await previous;
-
+export const runWithPostgresAdvisoryLock = async <T>(
+    pool: Pool,
+    key: string,
+    task: () => Promise<T>
+): Promise<T> => {
+    const client = await pool.connect();
+    try {
+        await client.query("SELECT pg_advisory_lock(hashtext($1))", [key]);
         try {
             return await task();
         } finally {
-            release();
-            if (this.chains.get(key) === nextChain) {
-                this.chains.delete(key);
-            }
+            await client
+                .query("SELECT pg_advisory_unlock(hashtext($1))", [key])
+                .catch(() => {});
         }
+    } finally {
+        client.release();
     }
-}
-
-const egsMutex = new KeyedMutex();
-const fileMutex = new KeyedMutex();
-
-/**
- * Acquires an exclusive in-process lock for a specific EGS unit.
- */
-export const withEgsLock = <T>(egsId: string, task: () => Promise<T>): Promise<T> => {
-    return egsMutex.runExclusive(`egs:${egsId}`, task);
 };
 
 /**
- * Serializes read-modify-write operations on the underlying JSON storage file.
+ * Acquires an exclusive PostgreSQL advisory lock for a specific EGS unit.
  */
-export const withStorageFileLock = <T>(filePath: string, task: () => Promise<T>): Promise<T> => {
-    return fileMutex.runExclusive(`file:${filePath}`, task);
+export const withEgsLock = <T>(egsId: string, task: () => Promise<T>): Promise<T> => {
+    return runWithPostgresAdvisoryLock(getPool(), `zatca:egs:${egsId}`, task);
 };

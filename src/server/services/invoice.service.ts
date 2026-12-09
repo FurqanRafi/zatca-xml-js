@@ -4,7 +4,7 @@ import { ZATCAApiError } from "../../zatca/api";
 import { ZATCATaxInvoice } from "../../zatca/ZATCASimplifiedTaxInvoice";
 import { extractQrFromXml, mapCreateInvoiceToZatcaProps } from "../mappers/invoice.mapper";
 import { extractZatcaMessages } from "../middleware/error-handler";
-import { storage } from "../storage/json.storage";
+import { storage } from "../storage";
 import {
     InvoiceCategoryType,
     InvoiceSubmissionStatus,

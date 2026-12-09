@@ -427,6 +427,14 @@ export const openApiSpec = {
                                                 status: { type: "string", example: "ok" },
                                                 service: { type: "string", example: "zatca-sandbox-api" },
                                                 environment: { type: "string", example: "sandbox" },
+                                                database: {
+                                                    type: "object",
+                                                    properties: {
+                                                        connected: { type: "boolean", example: true },
+                                                        schema: { type: "string", example: "zatca_integration" },
+                                                    },
+                                                    required: ["connected", "schema"],
+                                                },
                                                 apiKeyRequired: { type: "boolean", example: false },
                                                 timestamp: { type: "string", format: "date-time" },
                                             },

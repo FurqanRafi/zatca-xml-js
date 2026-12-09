@@ -1,4 +1,4 @@
-import { storage } from "../storage/json.storage";
+import { storage } from "../storage";
 import { PublicEgsView, toPublicEgsView } from "../storage/storage.interface";
 import { withEgsLock } from "../utils/egs-lock";
 import { AppError } from "../utils/response";

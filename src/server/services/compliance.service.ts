@@ -8,7 +8,7 @@ import {
 } from "../../zatca/ZATCASimplifiedTaxInvoice";
 import { ZATCAApiError } from "../../zatca/api";
 import { extractZatcaMessages } from "../middleware/error-handler";
-import { storage } from "../storage/json.storage";
+import { storage } from "../storage";
 import {
     ComplianceSampleResult,
     EgsLifecycleStatus,

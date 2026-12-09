@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { EGS, EGSUnitInfo } from "../../zatca/egs";
 import { config } from "../config";
-import { storage } from "../storage/json.storage";
+import { storage } from "../storage";
 import {
     PublicEgsView,
     StoredEgsRecord,

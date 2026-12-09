@@ -1,6 +1,7 @@
 import express, { Express } from "express";
 import swaggerUi from "swagger-ui-express";
 import { config } from "./config";
+import { checkDbHealth } from "./db/pool";
 import { openApiSpec } from "./openapi/openapi";
 import { apiKeyMiddleware } from "./middleware/api-key";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
@@ -27,14 +28,22 @@ export const createApp = (): Express => {
     app.use(express.json({ limit: "2mb" }));
 
     // Health check endpoint
-    app.get("/health", (_req, res) => {
-        sendSuccess(res, {
-            status: "ok",
-            service: "zatca-sandbox-api",
-            environment: config.zatcaEnv,
-            apiKeyRequired: Boolean(config.apiKey),
-            timestamp: new Date().toISOString(),
-        });
+    app.get("/health", async (_req, res, next) => {
+        try {
+            const dbHealth = await checkDbHealth();
+            const payload = {
+                status: dbHealth.connected ? "ok" : "degraded",
+                service: "zatca-sandbox-api",
+                environment: config.zatcaEnv,
+                database: dbHealth,
+                apiKeyRequired: Boolean(config.apiKey),
+                timestamp: new Date().toISOString(),
+            };
+
+            sendSuccess(res, payload, dbHealth.connected ? 200 : 503);
+        } catch (err) {
+            next(err);
+        }
     });
 
     // OpenAPI raw JSON & Swagger UI
